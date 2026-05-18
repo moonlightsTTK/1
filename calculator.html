@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>简易计算器 - 生活效率工具箱</title>
+    <style>
+        /* 全局样式重置 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        /* 计算器容器 */
+        .calculator {
+            background: #ffffff;
+            border-radius: 24px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            padding: 24px;
+            width: 100%;
+            max-width: 360px;
+        }
+
+        /* 标题 */
+        .calculator-title {
+            text-align: center;
+            font-size: 18px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 20px;
+        }
+
+        /* 显示屏幕 */
+        .display {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            text-align: right;
+        }
+
+        .display-input {
+            font-size: 32px;
+            font-weight: 700;
+            color: #1a1a1a;
+            min-height: 48px;
+            word-break: break-all;
+        }
+
+        .display-result {
+            font-size: 16px;
+            color: #666;
+            margin-top: 8px;
+            min-height: 24px;
+        }
+
+        /* 按钮网格 */
+        .buttons {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+        }
+
+        /* 按钮样式 */
+        .btn {
+            background: #f1f3f4;
+            border: none;
+            border-radius: 16px;
+            font-size: 20px;
+            font-weight: 500;
+            padding: 18px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            color: #333;
+        }
+
+        .btn:hover {
+            background: #e8eaed;
+            transform: translateY(-2px);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        /* 运算符按钮 */
+        .btn-operator {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-operator:hover {
+            background: #5a6fd6;
+        }
+
+        /* 清除按钮 */
+        .btn-clear {
+            background: #f44336;
+            color: white;
+        }
+
+        .btn-clear:hover {
+            background: #d32f2f;
+        }
+
+        /* 等于按钮 */
+        .btn-equals {
+            background: #4caf50;
+            color: white;
+            grid-column: span 2;
+        }
+
+        .btn-equals:hover {
+            background: #43a047;
+        }
+
+        /* 删除按钮 */
+        .btn-delete {
+            background: #ff9800;
+            color: white;
+        }
+
+        .btn-delete:hover {
+            background: #f57c00;
+        }
+
+        /* 移动端适配 */
+        @media (max-width: 480px) {
+            .calculator {
+                padding: 16px;
+                border-radius: 20px;
+            }
+
+            .btn {
+                padding: 16px;
+                font-size: 18px;
+                border-radius: 14px;
+            }
+
+            .display-input {
+                font-size: 28px;
+            }
+        }
+
+        /* 错误提示 */
+        .error {
+            color: #f44336 !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="calculator">
+        <div class="calculator-title">简易计算器</div>
+        
+        <!-- 显示区域 -->
+        <div class="display">
+            <div class="display-input" id="displayInput">0</div>
+            <div class="display-result" id="displayResult"></div>
+        </div>
+
+        <!-- 按钮区域 -->
+        <div class="buttons">
+            <button class="btn btn-clear" onclick="clearDisplay()">C</button>
+            <button class="btn btn-delete" onclick="deleteLastChar()">⌫</button>
+            <button class="btn btn-operator" onclick="appendToDisplay('%')">%</button>
+            <button class="btn btn-operator" onclick="appendToDisplay('/')">÷</button>
+            
+            <button class="btn" onclick="appendToDisplay('7')">7</button>
+            <button class="btn" onclick="appendToDisplay('8')">8</button>
+            <button class="btn" onclick="appendToDisplay('9')">9</button>
+            <button class="btn btn-operator" onclick="appendToDisplay('*')">×</button>
+            
+            <button class="btn" onclick="appendToDisplay('4')">4</button>
+            <button class="btn" onclick="appendToDisplay('5')">5</button>
+            <button class="btn" onclick="appendToDisplay('6')">6</button>
+            <button class="btn btn-operator" onclick="appendToDisplay('-')">−</button>
+            
+            <button class="btn" onclick="appendToDisplay('1')">1</button>
+            <button class="btn" onclick="appendToDisplay('2')">2</button>
+            <button class="btn" onclick="appendToDisplay('3')">3</button>
+            <button class="btn btn-operator" onclick="appendToDisplay('+')">+</button>
+            
+            <button class="btn" onclick="appendToDisplay('0')">0</button>
+            <button class="btn" onclick="appendToDisplay('.')">.</button>
+            <button class="btn btn-equals" onclick="calculate()">=</button>
+        </div>
+    </div>
+
+    <script>
+        // 获取显示元素
+        const displayInput = document.getElementById('displayInput');
+        const displayResult = document.getElementById('displayResult');
+
+        // 当前输入表达式
+        let currentInput = '';
+
+        /**
+         * 追加字符到显示
+         * @param {string} char - 要追加的字符
+         */
+        function appendToDisplay(char) {
+            // 清空错误状态
+            displayInput.classList.remove('error');
+            displayResult.classList.remove('error');
+
+            // 处理特殊情况：连续运算符、小数点
+            if (isOperator(char)) {
+                // 如果最后一个字符也是运算符，替换它
+                if (currentInput && isOperator(currentInput.slice(-1))) {
+                    currentInput = currentInput.slice(0, -1) + char;
+                } else if (currentInput) {
+                    currentInput += char;
+                }
+            } else if (char === '.') {
+                // 检查当前数字是否已有小数点
+                const lastNumber = getLastNumber(currentInput);
+                if (!lastNumber.includes('.')) {
+                    currentInput += char;
+                }
+            } else {
+                // 普通数字
+                currentInput += char;
+            }
+
+            // 更新显示
+            updateDisplay();
+        }
+
+        /**
+         * 获取最后一个数字
+         * @param {string} str - 输入字符串
+         * @returns {string} - 最后一个数字
+         */
+        function getLastNumber(str) {
+            const operators = ['+', '-', '*', '/', '%'];
+            let lastNumber = '';
+            
+            for (let i = str.length - 1; i >= 0; i--) {
+                if (operators.includes(str[i])) {
+                    break;
+                }
+                lastNumber = str[i] + lastNumber;
+            }
+            
+            return lastNumber;
+        }
+
+        /**
+         * 判断是否为运算符
+         * @param {string} char - 字符
+         * @returns {boolean}
+         */
+        function isOperator(char) {
+            return ['+', '-', '*', '/', '%'].includes(char);
+        }
+
+        /**
+         * 删除最后一个字符
+         */
+        function deleteLastChar() {
+            currentInput = currentInput.slice(0, -1);
+            updateDisplay();
+        }
+
+        /**
+         * 清空显示
+         */
+        function clearDisplay() {
+            currentInput = '';
+            displayInput.textContent = '0';
+            displayResult.textContent = '';
+            displayInput.classList.remove('error');
+            displayResult.classList.remove('error');
+        }
+
+        /**
+         * 更新显示
+         */
+        function updateDisplay() {
+            if (currentInput === '') {
+                displayInput.textContent = '0';
+                displayResult.textContent = '';
+            } else {
+                displayInput.textContent = currentInput;
+                // 实时计算预览
+                try {
+                    const result = evaluateExpression(currentInput);
+                    displayResult.textContent = `= ${result}`;
+                } catch (e) {
+                    displayResult.textContent = '';
+                }
+            }
+        }
+
+        /**
+         * 计算表达式
+         */
+        function calculate() {
+            if (!currentInput) {
+                return;
+            }
+
+            try {
+                // 将×替换为*, ÷替换为/
+                const expression = currentInput
+                    .replace(/×/g, '*')
+                    .replace(/÷/g, '/');
+
+                // 使用eval计算，但进行安全检查
+                if (!isSafeExpression(expression)) {
+                    throw new Error('非法表达式');
+                }
+
+                const result = evaluateExpression(currentInput);
+                
+                // 格式化结果
+                let formattedResult = formatResult(result);
+                
+                displayInput.textContent = formattedResult;
+                displayResult.textContent = '';
+                currentInput = formattedResult;
+                
+            } catch (e) {
+                displayInput.textContent = '错误';
+                displayResult.textContent = e.message;
+                displayInput.classList.add('error');
+                displayResult.classList.add('error');
+                currentInput = '';
+            }
+        }
+
+        /**
+         * 安全检查表达式
+         * @param {string} expression - 表达式
+         * @returns {boolean}
+         */
+        function isSafeExpression(expression) {
+            // 只允许数字、运算符、小数点
+            const allowedChars = /^[0-9+\-*/.%\s]+$/;
+            return allowedChars.test(expression);
+        }
+
+        /**
+         * 评估表达式
+         * @param {string} input - 输入表达式
+         * @returns {number} - 计算结果
+         */
+        function evaluateExpression(input) {
+            // 将×替换为*, ÷替换为/
+            let expression = input
+                .replace(/×/g, '*')
+                .replace(/÷/g, '/');
+
+            // 处理百分比
+            expression = expression.replace(/(\d+)%/g, '($1/100)');
+
+            // 使用Function构造器进行安全计算
+            const fn = new Function(`return ${expression}`);
+            return fn();
+        }
+
+        /**
+         * 格式化结果
+         * @param {number} result - 计算结果
+         * @returns {string} - 格式化后的字符串
+         */
+        function formatResult(result) {
+            // 检查是否为无限大或NaN
+            if (!isFinite(result)) {
+                throw new Error('计算错误');
+            }
+
+            // 如果是整数，直接返回
+            if (Number.isInteger(result)) {
+                return result.toString();
+            }
+
+            // 保留最多10位小数
+            return result.toFixed(10).replace(/\.?0+$/, '');
+        }
+
+        // 键盘支持
+        document.addEventListener('keydown', function(e) {
+            const key = e.key;
+            
+            // 数字键
+            if (key >= '0' && key <= '9') {
+                appendToDisplay(key);
+            }
+            // 运算符
+            else if (['+', '-', '*', '/', '%'].includes(key)) {
+                appendToDisplay(key);
+            }
+            // 小数点
+            else if (key === '.') {
+                appendToDisplay('.');
+            }
+            // 等于或回车
+            else if (key === '=' || key === 'Enter') {
+                calculate();
+            }
+            // 删除
+            else if (key === 'Backspace') {
+                deleteLastChar();
+            }
+            // 清除
+            else if (key === 'Escape' || key === 'c' || key === 'C') {
+                clearDisplay();
+            }
+        });
+    </script>
+</body>
+</html>
